@@ -1,0 +1,54 @@
+name: Check for MEGAcmd update
+
+# Opens a pull request when MEGA publishes a newer Linux release of MEGAcmd.
+# Needs "Allow GitHub Actions to create and approve pull requests" enabled under
+# Settings > Actions > General > Workflow permissions.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare pinned and latest version
+        id: v
+        run: |
+          current=$(grep -m1 '^ARG MEGACMD_VERSION=' Dockerfile | cut -d= -f2)
+          latest=$(git ls-remote --tags --refs https://github.com/meganz/MEGAcmd.git \
+                   | sed -n 's#.*refs/tags/\([0-9][0-9.]*\)_Linux$#\1#p' | sort -V | tail -1)
+          echo "current=$current latest=$latest"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" != "$current" ]; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open pull request
+        if: steps.v.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ steps.v.outputs.current }}
+          LATEST: ${{ steps.v.outputs.latest }}
+        run: |
+          branch="megacmd-${LATEST}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "Branch $branch already exists, nothing to do."; exit 0
+          fi
+          sed -i "s/^ARG MEGACMD_VERSION=.*/ARG MEGACMD_VERSION=${LATEST}/" Dockerfile
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "Update MEGAcmd ${CURRENT} -> ${LATEST}"
+          git push origin "$branch"
+          gh pr create --title "Update MEGAcmd to ${LATEST}" \
+            --body "MEGA released MEGAcmd ${LATEST} (pinned: ${CURRENT}). Release notes: https://github.com/meganz/MEGAcmd/releases. Merging publishes a new image." \
+            --base main --head "$branch"

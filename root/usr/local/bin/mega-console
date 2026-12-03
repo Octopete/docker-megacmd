@@ -1,0 +1,15 @@
+#!/bin/bash
+# Opens an interactive shell as the MEGA user. Called automatically when the
+# Unraid "Console" opens a root shell (see docs/adr/0002-console-drops-to-mega-user.md).
+PUID="$(id -u mega)"
+PGID="$(id -g mega)"
+
+# The terminal belongs to root; hand it over so `screen` can use it.
+TTY_DEV="$(tty 2>/dev/null || true)"
+if [ -n "${TTY_DEV}" ] && [ -c "${TTY_DEV}" ]; then
+    chown "${PUID}:${PGID}" "${TTY_DEV}" 2>/dev/null || true
+fi
+
+cd /downloads 2>/dev/null || cd /
+exec env HOME=/config USER=mega LOGNAME=mega SHELL=/bin/bash \
+    su-exec "${PUID}:${PGID}" /bin/bash --rcfile /etc/megacmd/bashrc -i
