@@ -1,0 +1,20 @@
+# Shell set-up for the MEGA user.
+umask "${UMASK:-000}"
+export HOME=/config
+export SCREENDIR="${SCREENDIR:-/run/screen-mega}"
+export PS1='\[\e[1;31m\]mega\[\e[0m\]@\h:\w\$ '
+
+[ -r /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
+[ -r /etc/bash_completion.d/megacmd_completion.sh ] && . /etc/bash_completion.d/megacmd_completion.sh
+
+if [ -z "${MEGA_MOTD_SHOWN:-}" ]; then
+    export MEGA_MOTD_SHOWN=1
+    cat <<'MOTD'
+MEGAcmd console. Downloads go to the current folder (/downloads).
+  mega-get <link>           download a public link
+  mega-login <email>        optional: log in to your MEGA account
+  screen -S <name>          new background window (detach: Ctrl-A then D)
+  screen -ls / screen -r    list / reattach windows
+  mega-help                 all MEGAcmd commands
+MOTD
+fi

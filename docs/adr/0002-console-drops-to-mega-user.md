@@ -1,0 +1,3 @@
+# The Unraid Console drops from root to the MEGA user
+
+Unraid's Docker "Console" always opens the shell as root. MEGAcmd clients talk to a per-user server, so a root `mega-get` would start a second server with its own session and write root-owned files that non-root SMB users cannot touch. The console shell therefore switches to the `PUID`/`PGID` **MEGA user** automatically on open, so `mega-*`, `screen` and file operations all run with the share's ownership. Considered and rejected: wrapping only the `mega-*` commands (screen and file copies would still run as root) and asking the user to `su` manually (easy to forget).

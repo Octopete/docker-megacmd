@@ -1,0 +1,69 @@
+#!/bin/bash
+# Smoke test for the image: start it like Unraid would, open the console as
+# root (like Unraid's "Console" button) and check that everything runs as the
+# MEGA user. Usage: tests/smoke-test.sh <image>
+set -euo pipefail
+
+IMAGE="${1:?usage: $0 <image>}"
+NAME="megacmd-smoke-$$"
+WORK="$(mktemp -d)"
+mkdir -p "$WORK/config" "$WORK/downloads"
+chmod 777 "$WORK/downloads"
+
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+fail() { echo "FAIL: $*"; docker logs "$NAME" 2>&1 | tail -30; exit 1; }
+
+docker run -d --name "$NAME" \
+    -e PUID=1234 -e PGID=1234 -e UMASK=000 -e TZ=Europe/Berlin \
+    -v "$WORK/config:/config" -v "$WORK/downloads:/downloads" \
+    "$IMAGE" >/dev/null
+
+echo "Waiting for MEGAcmd server..."
+for _ in $(seq 1 30); do
+    docker exec "$NAME" pgrep -x mega-cmd-server >/dev/null 2>&1 && break
+    sleep 1
+done
+docker exec "$NAME" pgrep -x mega-cmd-server >/dev/null || fail "server not running"
+
+server_uid=$(docker exec "$NAME" sh -c 'stat -c %u /proc/$(pgrep -x mega-cmd-server)')
+[ "$server_uid" = "1234" ] || fail "server runs as uid $server_uid, expected 1234"
+echo "ok: server runs as uid 1234"
+
+# Interactive root console, as opened by Unraid (needs a TTY, hence `script`).
+out=$(printf '%s\n' \
+    'echo "UID=$(id -u) GID=$(id -g) PWD=$(pwd)"' \
+    'touch smoke-file' \
+    'mega-version' \
+    'screen -dmS smoke sleep 60' \
+    'screen -ls' \
+    'exit' \
+    | script -qec "docker exec -it $NAME bash" /dev/null 2>&1 | tr -d '\r')
+echo "$out"
+
+grep -q 'UID=1234 GID=1234 PWD=/downloads' <<<"$out" || fail "console did not switch to the MEGA user in /downloads"
+echo "ok: console runs as MEGA user in /downloads"
+
+grep -qi 'MEGAcmd version' <<<"$out" || fail "mega-version did not answer"
+echo "ok: mega-* commands reach the server"
+
+grep -q 'smoke' <<<"$out" || fail "screen session not listed"
+echo "ok: screen works for the MEGA user"
+
+owner=$(stat -c '%u:%g' "$WORK/downloads/smoke-file")
+[ "$owner" = "1234:1234" ] || fail "new file owned by $owner, expected 1234:1234"
+mode=$(stat -c '%a' "$WORK/downloads/smoke-file")
+[ "$mode" = "666" ] || fail "new file has mode $mode, expected 666 (UMASK=000)"
+echo "ok: files belong to 1234:1234 with mode 666"
+
+[ -d "$WORK/config/.megaCmd" ] || fail "no .megaCmd in /config"
+echo "ok: state lives in /config"
+
+# Escape hatch: a root shell on request.
+root_out=$(printf '%s\n' 'echo "ROOT_UID=$(id -u)"' 'exit' \
+    | script -qec "docker exec -it -e MEGA_STAY_ROOT=1 $NAME bash" /dev/null 2>&1 | tr -d '\r')
+grep -q 'ROOT_UID=0' <<<"$root_out" || fail "MEGA_STAY_ROOT=1 did not keep a root shell"
+echo "ok: MEGA_STAY_ROOT=1 keeps root"
+
+echo "All smoke tests passed."
