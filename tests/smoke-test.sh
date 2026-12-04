@@ -31,6 +31,14 @@ server_uid=$(docker exec "$NAME" sh -c 'stat -c %u /proc/$(pgrep -x mega-cmd-ser
 [ "$server_uid" = "1234" ] || fail "server runs as uid $server_uid, expected 1234"
 echo "ok: server runs as uid 1234"
 
+# The idle server must not burn CPU (regression: spinning wait_until on musl).
+cpu_ticks() { docker exec "$NAME" sh -c 'awk "{print \$14+\$15}" /proc/$(pgrep -x mega-cmd-server)/stat'; }
+sleep 5
+t0=$(cpu_ticks); sleep 10; t1=$(cpu_ticks)
+used=$(( t1 - t0 ))   # clock ticks (1/100 s) over 10 s
+[ "$used" -lt 100 ] || fail "idle server used ${used} ticks of CPU in 10 s (expected < 100, i.e. < 10% of one core)"
+echo "ok: idle server is quiet (${used} ticks in 10 s)"
+
 # Interactive root console, as opened by Unraid (needs a TTY, hence `script`).
 out=$(printf '%s\n' \
     'echo "UID=$(id -u) GID=$(id -g) PWD=$(pwd)"' \

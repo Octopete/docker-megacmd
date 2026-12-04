@@ -36,6 +36,12 @@ WORKDIR /src
 #    refuses to negate in net.cpp; compare against nullptr instead.
 #  - pcrecpp and zlib are used directly but not linked by the system-library
 #    code path, so they are appended to the link line.
+#  - The SDK's FileFlusher and TaskQueue sleep "forever" with
+#    condition_variable::wait_until(steady_clock::time_point::max()). On musl,
+#    libstdc++ has no pthread_cond_clockwait and converts the deadline to
+#    system_clock, which overflows into the past: wait_until returns at once
+#    and those threads spin, keeping every CPU core busy while idle. Sleep
+#    until "now + 24h" instead, which behaves the same without overflowing.
 #
 # Thumbnail/preview generation (ffmpeg, pdfium, freeimage, mediainfo) and FUSE
 # are disabled: they are not needed for downloading and would bloat the image.
@@ -44,6 +50,9 @@ RUN sed 's#^prefix=.*#prefix=/usr#' /usr/lib/pkgconfig/libcryptopp.pc > /usr/lib
         -e 's/!CRYPTO_get_locking_callback()/(CRYPTO_get_locking_callback() == nullptr)/' \
         -e 's/!CRYPTO_THREADID_get_callback()/(CRYPTO_THREADID_get_callback() == nullptr)/' \
         sdk/src/posix/net.cpp \
+    && sed -i 's/\(std::chrono::\)\{0,1\}steady_clock::time_point::max()/(std::chrono::steady_clock::now() + std::chrono::hours(24))/' \
+        sdk/src/file_service/file_flusher.cpp sdk/src/common/task_queue.cpp \
+    && ! grep -n 'time_point::max()' sdk/src/file_service/file_flusher.cpp sdk/src/common/task_queue.cpp \
     && mkdir /vcpkg-NOTFOUND \
     && cmake -B /build -G Ninja \
         -DVCPKG_ROOT=/vcpkg-NOTFOUND \
