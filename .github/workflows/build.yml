@@ -1,14 +1,27 @@
 name: Build image
 
+# Pull requests: build and smoke-test only.
+# Push to main that changes the image (or a manual run on main): build, test and
+# publish a new release <megacmd-version>-r<N>. N starts at 1 for every MEGAcmd
+# version and counts up with each release of that version.
+
 on:
   push:
     branches: [main]
+    paths:
+      - Dockerfile
+      - root/**
+      - patches/**
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # create the release and its git tag
   packages: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/megacmd
@@ -24,6 +37,18 @@ jobs:
         run: |
           v=$(grep -m1 '^ARG MEGACMD_VERSION=' Dockerfile | cut -d= -f2)
           echo "megacmd=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Next release number
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ steps.version.outputs.megacmd }}
+        run: |
+          last=$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/${V}-r" --jq '.[].ref' \
+                 | sed -n "s#^refs/tags/${V//./\\.}-r\([0-9]*\)\$#\1#p" | sort -n | tail -1)
+          next=$(( ${last:-0} + 1 ))
+          echo "Last release for ${V}: ${last:-none}, next: r${next}"
+          echo "tag=${V}-r${next}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -51,7 +76,9 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.version.outputs.megacmd }},enable={{is_default_branch}}
-            type=sha,prefix=${{ steps.version.outputs.megacmd }}-,enable={{is_default_branch}}
+            type=raw,value=${{ steps.release.outputs.tag }},enable={{is_default_branch}}
+          labels: |
+            org.opencontainers.image.version=${{ steps.release.outputs.tag }}
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -71,3 +98,21 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+
+      - name: Create GitHub release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          V: ${{ steps.version.outputs.megacmd }}
+          IMG: ${{ steps.image.outputs.name }}
+        run: |
+          notes=$(gh api "repos/${{ github.repository }}/releases/generate-notes" \
+                    -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body)
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "MEGAcmd ${V}, image release ${TAG}." \
+            "Pin this exact build in Unraid with \`${IMG}:${TAG}\` (also published as \`${V}\` and \`latest\`)." \
+            "$notes")
+          gh api "repos/${{ github.repository }}/releases" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+            -f name="$TAG" -f body="$body" -f make_latest=true

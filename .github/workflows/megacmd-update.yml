@@ -50,5 +50,5 @@ jobs:
           git commit -am "Update MEGAcmd ${CURRENT} -> ${LATEST}"
           git push origin "$branch"
           gh pr create --title "Update MEGAcmd to ${LATEST}" \
-            --body "MEGA released MEGAcmd ${LATEST} (pinned: ${CURRENT}). Release notes: https://github.com/meganz/MEGAcmd/releases. Merging publishes a new image." \
+            --body "MEGA released MEGAcmd ${LATEST} (pinned: ${CURRENT}). Release notes: https://github.com/meganz/MEGAcmd/releases. Merging publishes image release ${LATEST}-r1." \
             --base main --head "$branch"

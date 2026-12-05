@@ -72,6 +72,13 @@ the template.
 Restarting or updating the container ends all `screen` windows and running `mega-get` commands. Start interrupted
 downloads again by hand. When you are logged in, MEGAcmd may resume some transfers on its own.
 
+### Versions and rollback
+
+The template uses `latest`, which always points to the newest release. Every release also gets a fixed tag
+`<megacmd-version>-r<N>`, for example `2.7.1-r1`; see the [releases](../../releases) for what changed in each one.
+To stay on a release or go back to an older one, edit the container in Unraid and set **Repository** to
+`ghcr.io/octopete/megacmd:2.7.1-r1`. Set it back to `ghcr.io/octopete/megacmd:latest` to follow updates again.
+
 ### Root shell
 
 The console always switches to the MEGA user. If you really need root, open a terminal on the Unraid host and run:
@@ -94,7 +101,10 @@ tests/smoke-test.sh megacmd:dev
   when MEGA publishes a newer Linux release. For that it needs **Settings → Actions → General → Workflow permissions →
   Allow GitHub Actions to create and approve pull requests**. Pull requests opened by that workflow do not trigger the
   build by themselves; the image is built and tested when the change reaches `main`.
-- Every push to `main` builds, smoke-tests and publishes `latest`, `<megacmd-version>` and `<megacmd-version>-sha-…`.
+- Every push to `main` that changes the image (`Dockerfile`, `root/`, `patches/`) builds, smoke-tests and publishes a
+  new release `<megacmd-version>-r<N>`, for example `2.7.1-r1`. `N` starts at 1 for each MEGAcmd version and counts up
+  with every release of it. The same image is also tagged `<megacmd-version>` and `latest`, and a GitHub release with
+  the merged pull requests is created. **Actions → Build image → Run workflow** on `main` publishes a release by hand.
 - After the first publish, set the package to public once: GitHub → your profile → **Packages → megacmd →
   Package settings → Change visibility → Public**.
 - Design notes: [`CONTEXT.md`](CONTEXT.md) (glossary) and [`docs/adr/`](docs/adr/).
