@@ -30,7 +30,7 @@ Then **Docker → Add Container → Template → MEGAcmd**, check the paths and 
 | Config | `/config` | `/mnt/user/appdata/megacmd` | MEGAcmd session and settings |
 | `PUID` | | `99` | Owner of new files (99 = nobody) |
 | `PGID` | | `100` | Group of new files (100 = users) |
-| `UMASK` | | `000` | Permission mask for new files |
+| `UMASK` | | `000` | Permission mask for new files and folders (`000` = everyone may read and write) |
 | `TZ` | | set by Unraid | Time zone for log timestamps |
 
 ## Usage
@@ -66,6 +66,23 @@ mega-logout                         # ends the session and removes it from /conf
 
 The session is stored in `/config` and survives container restarts and updates. No password is ever stored in
 the template.
+
+### File permissions
+
+New files belong to `PUID:PGID` (default `nobody:users`, the Unraid standard) and get their mode from `UMASK`. With the
+default `000`, downloaded files are `666` and folders `777`, so every user can read, change and delete them over SMB.
+Use `UMASK=002` to keep write access to owner and group only (`664`/`775`), or `022` for `644`/`755`.
+
+Stock MEGAcmd ignores the umask and creates every download as `600`/`700`, readable only by its owner. This image
+patches that (see `patches/`). `mega-permissions` shows the defaults in effect. Change them with `UMASK` rather than
+`mega-permissions -s`, which MEGAcmd only restores after a login.
+
+Files downloaded with an older version of this image keep their old mode. Fix them once with Unraid's
+**Tools → New Permissions** or, on the Unraid host:
+
+```bash
+chmod -R a+rwX /mnt/user/downloads/mega
+```
 
 ### Container restarts
 

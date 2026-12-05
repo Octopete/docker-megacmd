@@ -44,6 +44,7 @@ out=$(printf '%s\n' \
     'echo "UID=$(id -u) GID=$(id -g) PWD=$(pwd)"' \
     'touch smoke-file' \
     'mega-version' \
+    'mega-permissions' \
     'screen -dmS smoke sleep 60' \
     'screen -ls' \
     'exit' \
@@ -55,6 +56,11 @@ echo "ok: console runs as MEGA user in /downloads"
 
 grep -qi 'MEGAcmd version' <<<"$out" || fail "mega-version did not answer"
 echo "ok: mega-* commands reach the server"
+
+# MEGAcmd must follow UMASK=000 for downloads, not its built-in 600/700.
+grep -q 'Default files permissions: 666' <<<"$out" || fail "MEGAcmd default file permissions are not 666 (UMASK=000)"
+grep -q 'Default folders permissions: 777' <<<"$out" || fail "MEGAcmd default folder permissions are not 777 (UMASK=000)"
+echo "ok: MEGAcmd creates downloads as 666/777"
 
 grep -q 'smoke' <<<"$out" || fail "screen session not listed"
 echo "ok: screen works for the MEGA user"

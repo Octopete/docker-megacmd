@@ -27,5 +27,5 @@ The console always runs as the user set by PUID/PGID (default nobody:users), so 
   <Config Name="Config" Target="/config" Default="/mnt/user/appdata/megacmd" Mode="rw" Description="MEGAcmd session (if you log in) and settings." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/megacmd</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID that owns downloaded files (99 = nobody)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID that owns downloaded files (100 = users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
-  <Config Name="UMASK" Target="UMASK" Default="000" Mode="" Description="File permission mask for new files. 000 makes them readable and writable for everyone." Type="Variable" Display="advanced" Required="true" Mask="false">000</Config>
+  <Config Name="UMASK" Target="UMASK" Default="000" Mode="" Description="Permission mask for downloaded files and folders. 000 makes them readable and writable for every user (666/777), 002 for owner and group only." Type="Variable" Display="advanced" Required="true" Mask="false">000</Config>
 </Container>

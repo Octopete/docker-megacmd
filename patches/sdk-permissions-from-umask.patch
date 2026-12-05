@@ -1,0 +1,24 @@
+diff --git a/sdk/src/posix/fs.cpp b/sdk/src/posix/fs.cpp
+index a3b87c6..a16a853 100644
+--- a/sdk/src/posix/fs.cpp
++++ b/sdk/src/posix/fs.cpp
+@@ -971,8 +971,17 @@ PosixFileSystemAccess::PosixFileSystemAccess()
+ {
+     assert(sizeof(off_t) == 8);
+ 
+-    defaultfilepermissions = 0600;
+-    defaultfolderpermissions = 0700;
++    // Docker image patch: derive the default permissions of downloaded files
++    // and folders from the process umask (UMASK), like any other program,
++    // instead of the fixed 0600/0700. The umask is read once, while the
++    // process is still single-threaded; the owner always keeps rw(x).
++    static const mode_t processUmask = [] {
++        mode_t m = umask(0);
++        umask(m);
++        return m;
++    }();
++    defaultfilepermissions = (0666 & ~processUmask) | 0600;
++    defaultfolderpermissions = (0777 & ~processUmask) | 0700;
+ }
+ 
+ #ifdef __linux__

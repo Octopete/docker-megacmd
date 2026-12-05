@@ -25,6 +25,12 @@ RUN git clone --depth 1 --branch "${MEGACMD_VERSION}_Linux" \
 
 WORKDIR /src
 
+# MEGAcmd ignores the umask and creates downloads with fixed modes 0600/0700,
+# so other users (e.g. over SMB) cannot read them. Make the SDK derive its
+# defaults from the umask instead (UMASK=000 gives 0666/0777).
+COPY patches/ /patches/
+RUN git apply --verbose /patches/*.patch
+
 # Use Alpine's system libraries instead of vcpkg. MEGAcmd's CMakeLists clones
 # vcpkg whenever VCPKG_ROOT does not exist, and only uses vcpkg if VCPKG_ROOT is
 # "true" for CMake. A path ending in -NOTFOUND exists but counts as false.
