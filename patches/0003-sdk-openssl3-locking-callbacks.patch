@@ -1,0 +1,24 @@
+Fix build against OpenSSL 3 on Alpine
+
+OpenSSL 3 defines the legacy locking-callback getters as NULL, which is
+nullptr here. Negating it fails with Alpine's g++:
+  net.cpp: error: converting to 'bool' from 'std::nullptr_t' requires
+  direct-initialization
+Compare against nullptr instead.
+
+diff --git a/sdk/src/posix/net.cpp b/sdk/src/posix/net.cpp
+index 3d2349a..f5fe88e 100644
+--- a/sdk/src/posix/net.cpp
++++ b/sdk/src/posix/net.cpp
+@@ -370,9 +370,9 @@ CurlHttpIO::CurlHttpIO()
+     // OPENSSL_VERSION_NUMBER could be used to skip this initialization, but
+     // since there are so many implementations of OpenSSL, I think that it's
+     // safer to provide the mutexes even if they are not really needed.
+-    if (!CRYPTO_get_locking_callback() && !sslMutexes
++    if ((CRYPTO_get_locking_callback() == nullptr) && !sslMutexes
+ #if OPENSSL_VERSION_NUMBER >= 0x10000000  || defined (LIBRESSL_VERSION_NUMBER)
+-        && !CRYPTO_THREADID_get_callback())
++        && (CRYPTO_THREADID_get_callback() == nullptr))
+ #else
+         && !CRYPTO_get_id_callback())
+ #endif

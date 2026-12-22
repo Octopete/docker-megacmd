@@ -17,7 +17,7 @@ RUN apk add --no-cache \
         readline-dev pcre-dev libuv-dev zlib-dev c-ares-dev
 
 # Pinned MEGAcmd release. Bumped by .github/workflows/megacmd-update.yml via pull request.
-ARG MEGACMD_VERSION=2.7.1
+ARG MEGACMD_VERSION=2.8.1
 
 RUN git clone --depth 1 --branch "${MEGACMD_VERSION}_Linux" \
         --recurse-submodules --shallow-submodules \
@@ -25,9 +25,12 @@ RUN git clone --depth 1 --branch "${MEGACMD_VERSION}_Linux" \
 
 WORKDIR /src
 
-# MEGAcmd ignores the umask and creates downloads with fixed modes 0600/0700,
-# so other users (e.g. over SMB) cannot read them. Make the SDK derive its
-# defaults from the umask instead (UMASK=000 gives 0666/0777).
+# Source fixes, see the header of each file in patches/:
+#  - 0001: MEGAcmd ignores the umask and creates downloads with fixed modes
+#    0600/0700, so other users (e.g. over SMB) cannot read them. Make the SDK
+#    derive its defaults from the umask instead (UMASK=000 gives 0666/0777).
+#  - 0002: idle threads of mega-cmd-server spin on musl and keep the CPU busy.
+#  - 0003: net.cpp does not compile against OpenSSL 3.
 COPY patches/ /patches/
 RUN git apply --verbose /patches/*.patch
 
@@ -38,27 +41,12 @@ RUN git apply --verbose /patches/*.patch
 # Small fixes needed for Alpine's system libraries:
 #  - crypto++ ships its pkg-config file as libcryptopp.pc with prefix /usr/local;
 #    the SDK looks for libcrypto++.
-#  - OpenSSL 3 defines the legacy locking-callback getters as NULL, which g++
-#    refuses to negate in net.cpp; compare against nullptr instead.
 #  - pcrecpp and zlib are used directly but not linked by the system-library
 #    code path, so they are appended to the link line.
-#  - The SDK's FileFlusher and TaskQueue sleep "forever" with
-#    condition_variable::wait_until(steady_clock::time_point::max()). On musl,
-#    libstdc++ has no pthread_cond_clockwait and converts the deadline to
-#    system_clock, which overflows into the past: wait_until returns at once
-#    and those threads spin, keeping every CPU core busy while idle. Sleep
-#    until "now + 24h" instead, which behaves the same without overflowing.
 #
 # Thumbnail/preview generation (ffmpeg, pdfium, freeimage, mediainfo) and FUSE
 # are disabled: they are not needed for downloading and would bloat the image.
 RUN sed 's#^prefix=.*#prefix=/usr#' /usr/lib/pkgconfig/libcryptopp.pc > /usr/lib/pkgconfig/libcrypto++.pc \
-    && sed -i \
-        -e 's/!CRYPTO_get_locking_callback()/(CRYPTO_get_locking_callback() == nullptr)/' \
-        -e 's/!CRYPTO_THREADID_get_callback()/(CRYPTO_THREADID_get_callback() == nullptr)/' \
-        sdk/src/posix/net.cpp \
-    && sed -i 's/\(std::chrono::\)\{0,1\}steady_clock::time_point::max()/(std::chrono::steady_clock::now() + std::chrono::hours(24))/' \
-        sdk/src/file_service/file_flusher.cpp sdk/src/common/task_queue.cpp \
-    && ! grep -n 'time_point::max()' sdk/src/file_service/file_flusher.cpp sdk/src/common/task_queue.cpp \
     && mkdir /vcpkg-NOTFOUND \
     && cmake -B /build -G Ninja \
         -DVCPKG_ROOT=/vcpkg-NOTFOUND \
@@ -94,7 +82,7 @@ RUN scanelf --needed --nobanner --format '%n#p' --recursive /out/usr/bin \
 ############################
 FROM alpine:${ALPINE_VERSION}
 
-ARG MEGACMD_VERSION=2.7.1
+ARG MEGACMD_VERSION=2.8.1
 LABEL org.opencontainers.image.title="megacmd" \
       org.opencontainers.image.description="MEGAcmd with GNU screen, made for Unraid" \
       org.opencontainers.image.version="${MEGACMD_VERSION}"
