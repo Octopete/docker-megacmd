@@ -74,6 +74,12 @@ echo "ok: files belong to 1234:1234 with mode 666"
 [ -d "$WORK/config/.megaCmd" ] || fail "no .megaCmd in /config"
 echo "ok: state lives in /config"
 
+# The licenses must ship with the binaries.
+for f in MEGAcmd-LICENSE MEGA-SDK-LICENSE GPL-3.0.txt SOURCE; do
+    docker exec "$NAME" test -s "/usr/share/licenses/megacmd/$f" || fail "license file $f missing"
+done
+echo "ok: license files are in the image"
+
 # Escape hatch: a root shell on request.
 root_out=$(printf '%s\n' 'echo "ROOT_UID=$(id -u)"' 'exit' \
     | script -qec "docker exec -it -e MEGA_STAY_ROOT=1 $NAME bash" /dev/null 2>&1 | tr -d '\r')

@@ -68,4 +68,5 @@ Stock MEGAcmd creates every download as `600`/`700`, readable only by its owner.
 ## License
 
 [MIT](LICENSE) for the files in this repository. MEGAcmd is © Mega Limited and comes under
-[its own license](https://github.com/meganz/MEGAcmd/blob/master/LICENSE). This project is not affiliated with MEGA.
+[its own license](https://github.com/meganz/MEGAcmd/blob/master/LICENSE). The image includes the
+license texts in `/usr/share/licenses/megacmd`. This project is not affiliated with MEGA.

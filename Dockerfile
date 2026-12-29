@@ -71,6 +71,22 @@ RUN sed 's#^prefix=.*#prefix=/usr#' /usr/lib/pkgconfig/libcryptopp.pc > /usr/lib
     && cp /install/etc/bash_completion.d/megacmd_completion.sh /out/etc/bash_completion.d/ \
     && strip /out/usr/bin/mega-cmd /out/usr/bin/mega-cmd-server /out/usr/bin/mega-exec
 
+# Licenses of MEGAcmd, its SDK and the third-party code bundled with the SDK. The
+# BSD license requires them to ship with the binaries; mega-cmd itself is GPL
+# (its text is in root/usr/share/licenses/megacmd/), so also say where the source is.
+RUN out=/out/usr/share/licenses/megacmd \
+    && mkdir -p "$out" \
+    && cp LICENSE "$out/MEGAcmd-LICENSE" \
+    && cp sdk/LICENSE "$out/MEGA-SDK-LICENSE" \
+    && for f in sdk/third_party/*/LICENSE*; do \
+           cp "$f" "$out/$(basename "$(dirname "$f")")-LICENSE" || exit 1; \
+       done \
+    && printf '%s\n' \
+        "MEGAcmd ${MEGACMD_VERSION}, compiled from source with small patches." \
+        "Source:  https://github.com/meganz/MEGAcmd/tree/${MEGACMD_VERSION}_Linux" \
+        "Patches and build script: https://github.com/Octopete/docker-megacmd" \
+        > "$out/SOURCE"
+
 # Work out which shared libraries the binaries need, so the runtime stage can
 # install exactly those packages.
 RUN scanelf --needed --nobanner --format '%n#p' --recursive /out/usr/bin \
