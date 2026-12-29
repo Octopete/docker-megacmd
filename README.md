@@ -11,18 +11,18 @@ Image: `ghcr.io/octopete/megacmd` (amd64)
 
 ## Install on Unraid
 
-Copy the [template](unraid/megacmd.xml) to the flash drive from the Unraid terminal:
+Copy the [template](https://github.com/Octopete/unraid-templates/blob/main/templates/megacmd.xml) to the flash drive from the Unraid terminal:
 
 ```bash
 wget -O /boot/config/plugins/dockerMan/templates-user/my-MEGAcmd.xml \
-  https://raw.githubusercontent.com/Octopete/docker-megacmd/main/unraid/megacmd.xml
+  https://raw.githubusercontent.com/Octopete/unraid-templates/main/templates/megacmd.xml
 ```
 
-Then **Docker → Add Container → Template → MEGAcmd**, check the paths and click **Apply**.
+Then **Docker → Add Container → Template → MEGAcmd**, choose a folder for `/downloads` and click **Apply**.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `/downloads` | `/mnt/user/downloads/mega` | Where `mega-get` stores files; the console starts here |
+| `/downloads` | none, required | Where `mega-get` stores files; the console starts here |
 | `/config` | `/mnt/user/appdata/megacmd` | MEGAcmd session and settings |
 | `PUID` / `PGID` | `99` / `100` | Owner and group of new files (`nobody:users`) |
 | `UMASK` | `000` | Permission mask for new files and folders |
