@@ -29,5 +29,5 @@ A named GNU screen session in which a long-running command (typically `mega-get`
 _Avoid_: tab, background job
 
 **Template**:
-The Unraid container definition XML (paths, variables, icon) shipped in this repo, ready for Community Applications.
+The Unraid container definition XML (paths, variables, icon) published through Community Applications; kept in the separate `unraid-templates` repo, while its icon stays here.
 _Avoid_: compose file, config
